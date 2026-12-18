@@ -15,3 +15,14 @@ cases below.
 
 The line locations above name the affected functions; see the linked source
 files for current exact line numbers.
+
+## Upstream tracking
+
+- Finding 1: [issue 80](https://github.com/dermesser/leveldb-rs/issues/80).
+- Finding 2: [issue 75](https://github.com/dermesser/leveldb-rs/issues/75) and
+  [suggested fix 76](https://github.com/dermesser/leveldb-rs/pull/76). Error
+  handling also needs correction at the `Version::get` boundary.
+- Finding 3: [issue 78](https://github.com/dermesser/leveldb-rs/issues/78).
+- Finding 4: [issue 74](https://github.com/dermesser/leveldb-rs/issues/74) and
+  [suggested fix 77](https://github.com/dermesser/leveldb-rs/pull/77).
+- Finding 5: [issue 79](https://github.com/dermesser/leveldb-rs/issues/79).

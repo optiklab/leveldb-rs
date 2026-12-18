@@ -16,6 +16,9 @@ The Rust implementation inspected includes `src/db_impl.rs`, `src/memtable.rs`,
 
 ## Proposed claims
 
+See [Snapshot Read Theorem](./SNAPSHOT_THEOREM.md) for the selected theorem,
+its assumptions, and the required lemmas.
+
 ### Recommended: snapshot read returns the newest visible update
 
 Let `E` be the set of committed key updates represented by the active memtable,
@@ -70,17 +73,17 @@ lemmas for an arbitrary key whose last visible operation occurs before other
 keys' operations. A delete is modeled as a present tombstone (`None` inside the
 map value), distinct from a key that has never been updated.
 
-**This is only an abstract model proof attempt.** It does not currently verify
+**These are only abstract model lemmas.** They do not currently verify
 `WriteBatch::insert_into_memtable`, the byte encoding, skip-map behavior, or
-`DB::get_internal`. Verus was not installed or available on `PATH` in this
-environment, so the file could not be machine-checked. Treat the lemma as a
-starter artifact pending validation with the project's chosen Verus toolchain.
+`DB::get_internal`. Verus `release/0.2026.12.13.c2ee748`, with Rust `1.100.1`,
+checked the starter file and reported `4 verified, 0 errors`. This does not
+prove the proposed snapshot theorem or the Rust implementation.
 
 ## Iterative proof plan
 
-1. **Model and validate the batch claim.** Run the terminal-step lemma in a
-   pinned Verus toolchain, then prove the generalized last-operation-per-key
-   lemma by induction over the batch prefix. Add model tests for repeated puts,
+1. **Model and validate the batch claim.** The terminal-step lemmas have been
+   checked with Verus. Prove the generalized last-operation-per-key lemma by
+   induction over the batch prefix. Add model tests for repeated puts,
    put-then-delete, delete-then-put, and empty values. Align the model's
    operation ordering with the serialized batch format.
 2. **Prove internal-key encoding.** Specify round-trip properties for
@@ -118,7 +121,7 @@ It is **not a drop-in replacement for the original C++ LevelDB API**:
 |---|---|
 | Core storage | The expected LSM/log/table machinery is present. On-disk compatibility should be tested by opening and modifying the same database in both implementations. |
 | API surface | Rust exposes a smaller API. The inspected public Rust surface lacks C++ operations such as `GetProperty`, `GetApproximateSizes`, `DestroyDB`, and `RepairDB`; its methods/types are not source- or ABI-compatible with the C++ API. |
-| Reads/options | `get_at` exists for snapshots, but the Rust surface does not expose the C++ `ReadOptions` controls for checksum verification, cache filling, or selecting a snapshot per read/iterator. |
+| Reads/options | Snapshot-specific reads and iterators are available via `get_at` and `new_iter_at`, but the Rust surface does not expose the C++ per-read controls for checksum verification or cache filling. |
 | Compression | The Rust default compressor list includes no compression and Snappy; the inspected C++ headers also expose Zstd. |
 | Concurrency | The Rust `DB` methods require `&mut self` and the implementation documentation says it is not concurrent. This is weaker than the C++ contract permitting concurrent `Get`, writes, and iterator creation on one DB object. Optional async wrappers are a separate interface, not equivalent to the C++ concurrency contract. |
 | Reliability evidence | The Rust README explicitly cautions against using it for data one cares about. Passing its unit tests does not remove this warning or establish crash consistency, C++ interoperability, or production suitability. |

@@ -2,13 +2,16 @@ use vstd::prelude::*;
 
 verus! {
 
-#[derive(Structural, PartialEq, Eq)]
+/// An abstract batch entry. `None` represents a deletion marker.
+/// `sequence` is the sequence assigned by `WriteBatch::insert_into_memtable`.
 pub struct Operation {
     pub sequence: nat,
     pub key: Seq<u8>,
     pub value: Option<Seq<u8>>,
 }
 
+/// Models one `WriteBatch` put or delete for an exact byte key.
+/// The map retains deletion markers; it does not model comparator equivalence.
 pub open spec fn apply_one(
     state: Map<Seq<u8>, Option<Seq<u8>>>,
     operation: Operation,
@@ -16,6 +19,8 @@ pub open spec fn apply_one(
     state.insert(operation.key, operation.value)
 }
 
+/// Models the batch entries applied in their stored order.
+/// This does not model the encoded bytes or the `MemTable` representation.
 pub open spec fn apply_batch(
     state: Map<Seq<u8>, Option<Seq<u8>>>,
     operations: Seq<Operation>,
@@ -32,6 +37,8 @@ pub open spec fn apply_batch(
     }
 }
 
+/// Models the effect of one entry on a snapshot at `snapshot_sequence`.
+/// Entries with a later sequence do not change the snapshot state.
 pub open spec fn apply_snapshot_one(
     state: Map<Seq<u8>, Option<Seq<u8>>>,
     operation: Operation,
@@ -44,6 +51,8 @@ pub open spec fn apply_snapshot_one(
     }
 }
 
+/// Models a snapshot view of the entries applied in their stored order.
+/// This model assumes the caller supplies the intended order and initial state.
 pub open spec fn apply_snapshot_batch(
     state: Map<Seq<u8>, Option<Seq<u8>>>,
     operations: Seq<Operation>,
@@ -66,6 +75,8 @@ pub open spec fn apply_snapshot_batch(
     }
 }
 
+/// States the terminal-entry case of ordered batch updates.
+/// This is a model lemma, not a proof of the Rust implementation.
 pub proof fn final_operation_wins(
     initial: Map<Seq<u8>, Option<Seq<u8>>>,
     operations: Seq<Operation>,
@@ -85,10 +96,12 @@ pub proof fn final_operation_wins(
             == apply_one(
                 apply_batch(initial, operations.subrange(0, operations.len() - 1)),
                 operations[operations.len() - 1],
-            ),
+            )
     );
 }
 
+/// States the terminal visible-entry case of a snapshot view.
+/// This is a model lemma, not a proof of `DB::get_at`.
 pub proof fn final_visible_operation_wins(
     initial: Map<Seq<u8>, Option<Seq<u8>>>,
     operations: Seq<Operation>,
@@ -116,7 +129,7 @@ pub proof fn final_visible_operation_wins(
                 ),
                 operations[operations.len() - 1],
                 snapshot_sequence,
-            ),
+            )
     );
 }
 
